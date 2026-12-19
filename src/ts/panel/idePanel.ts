@@ -24,6 +24,13 @@ interface OpenFile {
 
 let zTop = 1000;
 
+/** Guess from the source, for files the server hasn't loaded yet: a direct
+ *  inherit of a room or daemon base means `clone` makes no sense. Indirect
+ *  inheritance is missed; the server still has the final say. */
+export function looksUncloneable(src: string): boolean {
+    return /^[ \t]*inherit\s+(?:ROOM|DAEMON|\w+_ROOM|"[^"]*\/(?:room|daemon)(?:\.c)?")\s*;/m.test(src);
+}
+
 /**
  * IDE panel: mudlib file tree + tabbed CodeMirror editor over the GMCP
  * "Ide" package. Save (Ctrl-S) compiles server-side; compiler errors come
@@ -445,7 +452,8 @@ export class IdeWin {
     private updateCloneButton(): void {
         const file = this.active;
         this.cloneBtn.hidden = !this.ide.supports("clone");
-        this.cloneBtn.disabled = !file || !file.path.endsWith(".c") || file.cloneable === false;
+        this.cloneBtn.disabled = !file || !file.path.endsWith(".c") || file.cloneable === false ||
+            (file.cloneable === null && looksUncloneable(this.codeMirror.state.doc.toString()));
     }
 
     private async cloneActive(): Promise<void> {
