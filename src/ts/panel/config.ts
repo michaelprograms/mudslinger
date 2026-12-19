@@ -4,7 +4,7 @@ import { EventHook } from "../core/event";
 import { UserConfig } from "../core/userConfig";
 import { initDrag } from "./base";
 
-const DEFAULT_FONT_SIZE = 14;
+export const DEFAULT_FONT_SIZE = 14;
 
 // value = CSS font-family stack; "" = browser/system default (no override).
 // All picked from fonts commonly preinstalled on Windows/Mac/Linux, or with a

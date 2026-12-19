@@ -16,7 +16,7 @@ import { MudTerminal } from "../ui/terminal";
 import { Socket } from "../net/socket";
 import { TriggerManager } from "../manager/trigger";
 import { AboutWin } from "../panel/about";
-import { ConfigWin } from "../panel/config";
+import { ConfigWin, DEFAULT_FONT_SIZE } from "../panel/config";
 import { getConfig } from "./config";
 import { IdeClient } from "./ideClient";
 
@@ -84,11 +84,10 @@ export class Client {
         });
 
         // Initialize font size/family from saved config
-        const savedFontSize: number | undefined = UserConfig.get("fontSize");
-        if (savedFontSize) {
-            this.terminal.setFontSize(savedFontSize);
-            this.commandInput.setFontSize(savedFontSize);
-        }
+        // Applied even when unset, so the size matches what the Config panel shows.
+        const fontSize: number = UserConfig.getDef("fontSize", DEFAULT_FONT_SIZE) || DEFAULT_FONT_SIZE;
+        this.terminal.setFontSize(fontSize);
+        this.commandInput.setFontSize(fontSize);
         const savedFontFamily: string | undefined = UserConfig.get("fontFamily");
         if (savedFontFamily) {
             this.terminal.setFontFamily(savedFontFamily);
