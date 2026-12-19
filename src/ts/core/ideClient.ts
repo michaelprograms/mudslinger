@@ -2,8 +2,7 @@ import { EventHook } from "./event";
 
 /**
  * Client side of the GMCP "Ide" package (out-of-band mudlib editing).
- * Protocol spec: ide-over-gmcp-design.md in the workspace root; server side
- * is merentha lib/secure/daemon/ide.c.
+ * Protocol specification: docs/IDE_PROTOCOL.md.
  *
  * Handles the Hello handshake, request/ref correlation, chunked content
  * assembly and chunked save transactions. UI-free: the IDE panel consumes

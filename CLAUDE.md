@@ -46,11 +46,13 @@ player input:
 - **panel/** — floating `.mudpanel` windows sharing `base.ts`: `editor.ts` (combined
   alias/trigger/script editor, CodeMirror-backed, **lazy-loaded** via dynamic
   `import()` on first open so CodeMirror stays out of the initial bundle),
-  `config.ts`, `about.ts`.
+  `config.ts`, `about.ts`, `idePanel.ts` (mudlib IDE for creators: file tree +
+  tabbed CodeMirror editor with Save/Clone, also lazy-loaded).
 - **core/** — `script.ts` (user JS scripting sandbox + `EvtScriptEmit*` events),
   `config.ts` (build/deploy config, fed by Vite `define` + `VITE_*` env vars) vs
   `userConfig.ts` (per-user settings persisted in the browser), `appInfo.ts`,
-  `event.ts`, `util.ts`.
+  `event.ts`, `util.ts`, `ideClient.ts` (UI-free client for the GMCP `Ide`
+  package the IDE panel talks to; protocol in `docs/IDE_PROTOCOL.md`).
 
 **Eventing**: everything is decoupled through `core/event.ts` `EventHook<T>` — a
 tiny pub/sub (`.handle(cb)` / `.fire(data)`). Layers communicate by firing hooks,

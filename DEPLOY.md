@@ -25,8 +25,8 @@ VITE_BASE_PATH=/coding/play/
 
 Build each independently:
 ```bash
-cd /home/mud/mudslinger && npm install && npm run build
-cd /home/mud/mudslinger_builders && npm install && npm run build
+cd /home/mud/mudslinger && npm ci && npm run build
+cd /home/mud/mudslinger_builders && npm ci && npm run build
 ```
 
 Edit nginx site config to add both paths before the rest of the config.
