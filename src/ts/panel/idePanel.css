@@ -71,9 +71,18 @@
     min-width: 0;
 }
 
-.winIde-btnSave {
+.winIde-btnSave,
+.winIde-btnClone {
     margin: 2px 4px;
     flex-shrink: 0;
+}
+
+.winIde-btnClone {
+    margin-left: 0;
+}
+
+.winIde-btnClone[hidden] {
+    display: none;
 }
 
 .winIde-row-del {

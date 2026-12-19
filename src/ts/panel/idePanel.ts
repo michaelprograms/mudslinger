@@ -18,6 +18,7 @@ interface OpenFile {
     baseHash: string | null;   // null = new file, not on server yet
     state: EditorState;        // stored when the tab is inactive
     dirty: boolean;
+    cloneable: boolean | null; // null = server doesn't know yet
     tabEl: HTMLElement;
 }
 
@@ -36,6 +37,7 @@ export class IdeWin {
     private editorHost: HTMLElement;
     private statusEl: HTMLElement;
     private problemsEl: HTMLElement;
+    private cloneBtn: HTMLButtonElement;
 
     private codeMirror: EditorView;
     private langComp = new Compartment();
@@ -74,6 +76,7 @@ export class IdeWin {
                     <div class="winIde-tabbar">
                         <div class="winIde-tabs"></div>
                         <button class="winIde-btnSave mudpanel-btn" title="Save and compile (Ctrl-S)">Save</button>
+                        <button class="winIde-btnClone mudpanel-btn" title="Clone this object (saves first if modified)" hidden disabled>Clone</button>
                     </div>
                     <div class="winIde-editor"></div>
                     <div class="winIde-problems" hidden></div>
@@ -89,6 +92,7 @@ export class IdeWin {
         this.editorHost = this.panel.querySelector('.winIde-editor')!;
         this.statusEl   = this.panel.querySelector('.winIde-status')!;
         this.problemsEl = this.panel.querySelector('.winIde-problems')!;
+        this.cloneBtn   = this.panel.querySelector('.winIde-btnClone')!;
 
         this.codeMirror = new EditorView({
             state: this.makeState('', ''),
@@ -106,13 +110,16 @@ export class IdeWin {
         this.panel.querySelector('.winIde-btnNewDir')!.addEventListener('click', () => this.newDir());
         this.panel.querySelector('.winIde-btnCwd')!.addEventListener('click', () => this.focusCwd());
         this.panel.querySelector('.winIde-btnSave')!.addEventListener('click', () => this.saveActive());
+        this.cloneBtn.addEventListener('click', () => this.cloneActive());
 
         this.ide.EvtSessionChanged.handle((ready) => {
             if (ready) {
                 this.setStatus("Connected. Scopes: " + (this.ide.welcome?.scopes ?? []).join(", "));
                 this.refreshTree();
+                this.updateCloneButton();
             } else {
                 this.setStatus("IDE session lost. Reconnect and reopen the panel.");
+                this.updateCloneButton();
             }
         });
         this.ide.EvtEvent.handle((ev) => {
@@ -339,7 +346,7 @@ export class IdeWin {
             this.setStatus(e instanceof IdeError ? e.message : String(e));
             return;
         }
-        this.addTab(path, content.content, content.hash);
+        this.addTab(path, content.content, content.hash, content.cloneable ?? null);
         this.setStatus(path + " (" + content.size + " bytes)");
     }
 
@@ -382,7 +389,7 @@ export class IdeWin {
         }
     }
 
-    private addTab(path: string, doc: string, baseHash: string | null): void {
+    private addTab(path: string, doc: string, baseHash: string | null, cloneable: boolean | null = null): void {
         const tabEl = document.createElement('span');
         tabEl.className = 'winIde-tab';
         tabEl.innerHTML = `<span class="winIde-tab-label"></span><button class="winIde-tab-close" title="Close">&#x2715;</button>`;
@@ -390,7 +397,7 @@ export class IdeWin {
         tabEl.title = path;
         this.tabsEl.appendChild(tabEl);
 
-        const file: OpenFile = { path, baseHash, state: this.makeState(path, doc), dirty: false, tabEl };
+        const file: OpenFile = { path, baseHash, state: this.makeState(path, doc), dirty: false, cloneable, tabEl };
         this.files.push(file);
 
         tabEl.addEventListener('click', (e) => {
@@ -408,6 +415,7 @@ export class IdeWin {
         this.codeMirror.dispatch({ effects: this.langComp.reconfigure(this.langFor(file.path)) });
         for (const f of this.files) f.tabEl.classList.toggle('active', f === file);
         this.renderProblems([]);
+        this.updateCloneButton();
     }
 
     private async closeTab(file: OpenFile): Promise<void> {
@@ -420,6 +428,7 @@ export class IdeWin {
             const next = this.files[this.files.length - 1];
             if (next) this.activate(next);
             else this.codeMirror.setState(this.makeState('', ''));
+            this.updateCloneButton();
         }
     }
 
@@ -431,9 +440,46 @@ export class IdeWin {
 
     /* ----- save + diagnostics ----- */
 
-    private async saveActive(): Promise<void> {
+    /** Clone is shown only when the server supports it, and enabled unless
+     *  the server has said this file's object can't be cloned (room, daemon). */
+    private updateCloneButton(): void {
         const file = this.active;
-        if (!file) return;
+        this.cloneBtn.hidden = !this.ide.supports("clone");
+        this.cloneBtn.disabled = !file || !file.path.endsWith(".c") || file.cloneable === false;
+    }
+
+    private async cloneActive(): Promise<void> {
+        const file = this.active;
+        if (!file || this.cloneBtn.disabled) return;
+        // unsaved edits (or a file not on the server yet) must be saved first,
+        // otherwise the clone would be of the old code
+        if ((file.dirty || file.baseHash === null) && !await this.saveActive()) return;
+        if (file.cloneable === false) {
+            this.setStatus(file.path + " saved, but it is not a cloneable object.");
+            return;
+        }
+        this.setStatus("Cloning " + file.path + "...");
+        try {
+            const res = await this.ide.clone(file.path);
+            if (res.ok) {
+                this.setStatus((res.object ?? file.path) + " cloned" +
+                    (res.where === "inventory" ? " to your inventory." : res.where === "environment" ? " into your room." : "."));
+            } else {
+                this.setStatus(file.path + ": " + (res.message ?? "clone failed."));
+            }
+        } catch (e) {
+            if (e instanceof IdeError && e.code === "notcloneable") {
+                file.cloneable = false;
+                this.updateCloneButton();
+            }
+            this.setStatus(e instanceof IdeError ? e.message : String(e));
+        }
+    }
+
+    /** Resolves true when the file was written (compile ok). */
+    private async saveActive(): Promise<boolean> {
+        const file = this.active;
+        if (!file) return false;
         const content = this.codeMirror.state.doc.toString();
         this.setStatus("Saving " + file.path + "...");
         try {
@@ -442,6 +488,8 @@ export class IdeWin {
             if (res.ok) {
                 file.baseHash = res.newHash ?? file.baseHash;
                 this.markDirty(file, false);
+                file.cloneable = res.cloneable ?? null;
+                this.updateCloneButton();
                 this.setStatus(file.path + " saved" +
                     (res.compiled ? (res.reloaded ? ", compiled and reloaded." : ", compiled (reload skipped).") : ".") +
                     (res.diagnostics.length ? " " + res.diagnostics.length + " warning(s)." : ""));
@@ -449,6 +497,7 @@ export class IdeWin {
                 const errs = res.diagnostics.filter(d => d.severity === "error").length;
                 this.setStatus(file.path + ": compile failed with " + errs + " error(s). Nothing was written.");
             }
+            return res.ok;
         } catch (e) {
             if (e instanceof IdeError && e.code === "stale") {
                 this.setStatus(file.path + " changed on the server since you opened it.");
@@ -467,6 +516,7 @@ export class IdeWin {
             } else {
                 this.setStatus(e instanceof IdeError ? e.message : String(e));
             }
+            return false;
         }
     }
 

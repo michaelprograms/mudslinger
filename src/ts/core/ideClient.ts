@@ -36,6 +36,7 @@ export interface IdeLimits {
 export interface IdeWelcome {
     version: number;
     scopes: string[];
+    features: string[];        // optional server capabilities, e.g. "clone"
     limits: IdeLimits;
 }
 
@@ -51,6 +52,7 @@ export interface IdeContent {
     content: string;
     hash: string;
     size: number;
+    cloneable?: boolean;       // absent = server doesn't know (object not loaded)
 }
 
 export interface IdeSaveResult {
@@ -59,7 +61,16 @@ export interface IdeSaveResult {
     newHash?: string;
     compiled: boolean;
     reloaded: boolean;
+    cloneable?: boolean;       // absent = server doesn't know (object not loaded)
     diagnostics: IdeDiagnostic[];
+}
+
+export interface IdeCloneResult {
+    path: string;
+    ok: boolean;
+    object?: string;                        // e.g. "/std/weapon#123"
+    where?: "inventory" | "environment";
+    message?: string;
 }
 
 export interface IdeEvent {
@@ -167,7 +178,7 @@ interface Pending {
     reject: (e: any) => void;
     timer: ReturnType<typeof setTimeout>;
     // open assembly state
-    assembly?: { path: string; hash: string; size: number; parts: string[]; expect: number };
+    assembly?: { path: string; hash: string; size: number; parts: string[]; expect: number; cloneable?: boolean };
 }
 
 const DEFAULT_TIMEOUT = 15000;
@@ -268,6 +279,7 @@ export class IdeClient {
                 this.welcome_ = {
                     version: Number(data.version ?? 0),
                     scopes: Array.isArray(data.scopes) ? data.scopes : [],
+                    features: Array.isArray(data.features) ? data.features.map(String) : [],
                     limits: {
                         maxChunk: Number(data.limits?.maxChunk ?? 32768),
                         maxFile: Number(data.limits?.maxFile ?? 500000),
@@ -299,6 +311,7 @@ export class IdeClient {
                         expect: Number(data.chunks ?? 1),
                     };
                 }
+                if (data.cloneable !== undefined) p.assembly.cloneable = !!data.cloneable;
                 p.assembly.parts[Number(data.chunk ?? 0)] = String(data.data ?? "");
                 const got = p.assembly.parts.filter((x) => x !== undefined).length;
                 if (got >= p.assembly.expect) {
@@ -308,6 +321,7 @@ export class IdeClient {
                         content,
                         hash: p.assembly.hash,
                         size: p.assembly.size,
+                        cloneable: p.assembly.cloneable,
                     } as IdeContent);
                 } else {
                     // keep waiting; refresh the timeout between chunks
@@ -329,8 +343,21 @@ export class IdeClient {
                         newHash: data.newHash !== undefined ? String(data.newHash) : undefined,
                         compiled: !!data.compiled,
                         reloaded: !!data.reloaded,
+                        cloneable: data.cloneable !== undefined ? !!data.cloneable : undefined,
                         diagnostics: (data.diagnostics ?? []) as IdeDiagnostic[],
                     } as IdeSaveResult);
+                }
+                break;
+
+            case "CloneResult":
+                if (ref !== undefined) {
+                    this.finish(ref, {
+                        path: String(data.path),
+                        ok: !!data.ok,
+                        object: data.object !== undefined ? String(data.object) : undefined,
+                        where: data.where,
+                        message: data.message !== undefined ? String(data.message) : undefined,
+                    } as IdeCloneResult);
                 }
                 break;
 
@@ -413,6 +440,16 @@ export class IdeClient {
     /** Compile-check content without writing the file. */
     public check(path: string, content: string): Promise<IdeSaveResult> {
         return this.request<IdeSaveResult>("Check", { path, data: content }, SAVE_TIMEOUT);
+    }
+
+    /** True when the server advertised an optional feature in Welcome. */
+    public supports(feature: string): boolean {
+        return this.welcome_?.features.includes(feature) ?? false;
+    }
+
+    /** Clone the saved file's object to the character (server runs its clone command). */
+    public clone(path: string): Promise<IdeCloneResult> {
+        return this.request<IdeCloneResult>("Clone", { path });
     }
 
     /** Delete a file, or a directory when it is empty. */

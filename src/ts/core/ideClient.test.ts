@@ -163,6 +163,23 @@ describe("IdeClient", () => {
         expect((await p).ok).toBe(true);
     });
 
+    it("clone resolves CloneResult; features and cloneable are parsed", async () => {
+        const { client, sent } = makeClient();
+        expect(client.supports("clone")).toBe(false);
+        const h = client.hello();
+        client.handleGmcp("Ide.Welcome", {version: 1, scopes: ["/"], features: ["clone"], limits: {}, ref: refOf(sent, "Ide.Hello")});
+        await h;
+        expect(client.supports("clone")).toBe(true);
+
+        const o = client.open("/std/weapon.c");
+        client.handleGmcp("Ide.Content", {path: "/std/weapon.c", hash: "1", size: 1, chunk: 0, chunks: 1, data: "x", cloneable: 1, ref: refOf(sent, "Ide.Open")});
+        expect((await o).cloneable).toBe(true);
+
+        const p = client.clone("/std/weapon.c");
+        client.handleGmcp("Ide.CloneResult", {path: "/std/weapon.c", ok: 1, object: "/std/weapon#5", where: "inventory", ref: refOf(sent, "Ide.Clone")});
+        expect(await p).toEqual({path: "/std/weapon.c", ok: true, object: "/std/weapon#5", where: "inventory", message: undefined});
+    });
+
     it("delete and mkdir resolve on their results", async () => {
         const { client, sent } = makeClient();
         const pDel = client.delete("/realms/kal/old.c");
