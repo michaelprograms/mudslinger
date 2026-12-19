@@ -173,11 +173,6 @@ interface Pending {
 const DEFAULT_TIMEOUT = 15000;
 const SAVE_TIMEOUT = 60000;
 
-// The server advertises maxChunk=32768 but its inbound websocket read drops
-// ~32KB frames (abnormal close 1006), so cap outbound chunks to a frame size
-// the server's ws layer can actually ingest.
-const MAX_SAFE_CHUNK = 10240;
-
 export class IdeClient {
     public EvtEvent = new EventHook<IdeEvent>();
     public EvtError = new EventHook<IdeError>();       // unsolicited errors
@@ -393,7 +388,7 @@ export class IdeClient {
      * chunked transaction flow when content exceeds the negotiated maxChunk.
      */
     public async save(path: string, content: string, baseHash: string | null, noReload = false): Promise<IdeSaveResult> {
-        const maxChunk = Math.min(this.welcome_?.limits.maxChunk ?? 32768, MAX_SAFE_CHUNK);
+        const maxChunk = this.welcome_?.limits.maxChunk ?? 32768;
         const algo = this.welcome_?.limits.hashAlgo ?? "sha256";
         const hash = await contentHash(content, algo);
         const base: Record<string, unknown> = { path, noReload };
@@ -404,9 +399,6 @@ export class IdeClient {
         // measures the JSON-escaped size (what actually goes on the wire), so a
         // ", \ or newline-heavy chunk can't inflate past maxChunk.
         const pieces = chunkString(content, maxChunk);
-        // DEBUG(ide-save): confirm negotiated limits + chunking decision.
-        console.log("[ide] save " + path + " contentBytes=" + new TextEncoder().encode(content).length +
-            " maxChunk=" + maxChunk + " algo=" + algo + " pieces=" + pieces.length);
         if (pieces.length === 1) {
             return this.request<IdeSaveResult>("Save", { ...base, data: content }, SAVE_TIMEOUT);
         }
