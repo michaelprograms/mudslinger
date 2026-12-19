@@ -82,7 +82,7 @@ export class Socket {
     sendCmd(cmd: string) {
         cmd += "\r\n";
         let arr: Uint8Array;
-        if (UserConfig.get("utf8Enabled") === true) {
+        if (UserConfig.getDef("utf8Enabled", true) === true) {
             arr = new TextEncoder().encode(cmd);
         } else {
             arr = new Uint8Array(cmd.length);

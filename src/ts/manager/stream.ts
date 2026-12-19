@@ -6,7 +6,7 @@ export interface MudTerminalLike {
 }
 
 export interface StreamConfigIf {
-    get(key: "utf8Enabled"): boolean;
+    getDef(key: "utf8Enabled", def: boolean): boolean;
 }
 
 const ANSI_RE = /\x1b(?:\[[0-9;?]*[a-zA-Z]|[^[])/g;
@@ -19,7 +19,7 @@ export class StreamManager {
 
     public handleTelnetData(data: ArrayBuffer): void {
         let text: string;
-        if (this.config.get("utf8Enabled")) {
+        if (this.config.getDef("utf8Enabled", true)) {
             text = this.utf8Decoder.decode(data, { stream: true });
         } else {
             text = String.fromCharCode(...new Uint8Array(data));

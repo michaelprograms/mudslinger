@@ -7,7 +7,7 @@ const makeMockTerminal = () => ({
 });
 
 const makeConfig = (utf8Enabled = true) => ({
-    get: (_key: string) => utf8Enabled,
+    getDef: (_key: string, _def: boolean) => utf8Enabled,
 });
 
 describe("StreamManager", () => {
@@ -17,6 +17,13 @@ describe("StreamManager", () => {
     beforeEach(() => {
         terminal = makeMockTerminal();
         stream = new StreamManager(terminal as any, makeConfig() as any);
+    });
+
+    it("decodes UTF-8 when the setting has never been saved", () => {
+        const unset = { getDef: (_key: string, def: boolean) => def };
+        stream = new StreamManager(terminal as any, unset as any);
+        stream.handleTelnetData(new TextEncoder().encode("caf\u00e9 \u{1F600}\n").buffer as ArrayBuffer);
+        expect(terminal.write).toHaveBeenCalledWith("caf\u00e9 \u{1F600}\n");
     });
 
     it("fires EvtLine with plain text on newline", () => {

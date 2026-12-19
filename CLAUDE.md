@@ -54,6 +54,14 @@ player input:
   `event.ts`, `util.ts`, `ideClient.ts` (UI-free client for the GMCP `Ide`
   package the IDE panel talks to; protocol in `docs/IDE_PROTOCOL.md`).
 
+**User settings**: read them with `UserConfig.getDef(key, default)`, never
+plain `UserConfig.get(key)`, and use the same default at every call site
+(including the checkbox in `panel/config.ts`). A key is absent from the saved
+config until the user first changes it, so `get()` returns `undefined` and a
+default-on setting silently behaves as off. This bit `utf8Enabled`: the box
+showed checked while the stream decoder treated it as off. `get()` is only
+appropriate where "unset" is handled explicitly (e.g. saved font family).
+
 **Eventing**: everything is decoupled through `core/event.ts` `EventHook<T>` — a
 tiny pub/sub (`.handle(cb)` / `.fire(data)`). Layers communicate by firing hooks,
 not by calling each other directly. This is the pattern to follow when adding
