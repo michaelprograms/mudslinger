@@ -2,6 +2,7 @@ import "./commandInput.css";
 import { EventHook } from "../core/event";
 
 import {AliasManager} from "../manager/alias";
+import { UserConfig } from "../core/userConfig";
 
 export class CommandInput {
     public EvtEmitCmd = new EventHook<string>();
@@ -13,12 +14,10 @@ export class CommandInput {
 
     private cmdInput: HTMLTextAreaElement;
     private cmdInputPassword: HTMLInputElement;
-    private chkCmdStack: HTMLInputElement;
 
     constructor(private aliasManager: AliasManager) {
         this.cmdInput = document.getElementById("cmdInput") as HTMLTextAreaElement;
         this.cmdInputPassword = document.getElementById("cmdInputPassword") as HTMLInputElement;
-        this.chkCmdStack = document.getElementById("chkCmdStack") as HTMLInputElement;
 
         this.cmdInput.addEventListener("keydown", (event: KeyboardEvent) => {
             if (this.keydown(event) === false) event.preventDefault();
@@ -41,7 +40,7 @@ export class CommandInput {
         let cmd: string = this.cmdInput.value;
         let result = this.aliasManager.checkAlias(cmd);
         if (!result) {
-            if (this.chkCmdStack.checked) {
+            if (UserConfig.getDef('commandStacking', true)) {
                 let cmds = cmd.split(";");
                 for (let i = 0; i < cmds.length; i++) {
                     this.EvtEmitCmd.fire(cmds[i]);

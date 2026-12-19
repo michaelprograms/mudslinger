@@ -57,6 +57,7 @@ export class ConfigWin {
                 <label><input type="checkbox" class="config-chk-trig"> Enable Triggers</label>
                 <label><input type="checkbox" class="config-chk-alias"> Enable Aliases</label>
                 <label><input type="checkbox" class="config-chk-echo"> Local echo</label>
+                <label title="Off sends the line as typed, for commands that need a literal ;"><input type="checkbox" class="config-chk-stack"> Split typed commands on ;</label>
                 <label><input type="checkbox" class="config-chk-movepad"> Show movement pad</label>
                 <label><input type="checkbox" class="config-chk-vitals"> Show vitals gauges</label>
                 <label><input type="checkbox" class="config-chk-chat"> Show chat window</label>
@@ -73,6 +74,7 @@ export class ConfigWin {
         const chkTrig   = this.panel.querySelector<HTMLInputElement>('.config-chk-trig')!;
         const chkAlias  = this.panel.querySelector<HTMLInputElement>('.config-chk-alias')!;
         const chkEcho   = this.panel.querySelector<HTMLInputElement>('.config-chk-echo')!;
+        const chkStack  = this.panel.querySelector<HTMLInputElement>('.config-chk-stack')!;
         const chkMovePad = this.panel.querySelector<HTMLInputElement>('.config-chk-movepad')!;
         const chkVitals = this.panel.querySelector<HTMLInputElement>('.config-chk-vitals')!;
         const chkChat   = this.panel.querySelector<HTMLInputElement>('.config-chk-chat')!;
@@ -84,6 +86,7 @@ export class ConfigWin {
         chkTrig.checked  = UserConfig.getDef('triggersEnabled', true);
         chkAlias.checked = UserConfig.getDef('aliasesEnabled',  true);
         chkEcho.checked  = UserConfig.getDef('localEcho',       true);
+        chkStack.checked = UserConfig.getDef('commandStacking', true);
         chkMovePad.checked = UserConfig.getDef('movementPad', false);
         chkVitals.checked = UserConfig.getDef('vitalsGaugesEnabled', true);
         chkChat.checked  = UserConfig.getDef('chatWindowEnabled', true);
@@ -103,6 +106,7 @@ export class ConfigWin {
         chkTrig.addEventListener( 'change', () => UserConfig.set('triggersEnabled', chkTrig.checked));
         chkAlias.addEventListener('change', () => UserConfig.set('aliasesEnabled',  chkAlias.checked));
         chkEcho.addEventListener( 'change', () => UserConfig.set('localEcho',       chkEcho.checked));
+        chkStack.addEventListener('change', () => UserConfig.set('commandStacking', chkStack.checked));
         chkMovePad.addEventListener('change', () => UserConfig.set('movementPad', chkMovePad.checked));
         chkVitals.addEventListener('change', () => UserConfig.set('vitalsGaugesEnabled', chkVitals.checked));
         chkChat.addEventListener('change', () => UserConfig.set('chatWindowEnabled', chkChat.checked));

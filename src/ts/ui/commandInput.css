@@ -28,13 +28,6 @@
     outline-color: #4a9eff;
 }
 
-.chkCmdInputCmdStackCont .toolTipText {
-    display: none;
-    font-family: "Consolas", "DejaVu Sans Mono", "Courier New", monospace;
-    font-size: small;
-}
-.chkCmdInputCmdStackCont:hover .toolTipText { display: inline; }
-
 @media (pointer: coarse) {
     /* 16px = iOS Safari focus-zoom threshold; below it, focusing an input zooms the page.
        Fixed platform constant, not a config value. */
